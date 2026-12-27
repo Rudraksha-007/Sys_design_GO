@@ -59,6 +59,9 @@ func Prepend[T any](val T, list *Dll[T])bool{
 }
 
 func Append[T any](val T, list *Dll[T]) bool{
+	if list == nil {
+    	return false
+	}
 	newNode:=&Node[T]{Value: val}
 	if list.Head==nil{
 		list.Head=newNode
@@ -149,9 +152,18 @@ type LRUCache [T comparable] struct{
 	List Dll[T]
 }	
 
+
+func NewLRUCache[T comparable](capacity uint64) *LRUCache[T] {
+    return &LRUCache[T]{
+        Capacity: capacity,
+        Cache:    make(map[T]T),
+        Position: make(map[T]*Node[T]),
+    }
+}
+
 func put[T comparable](key T, value T, c *LRUCache[T]){
-	if c==nil{
-		return 
+	if c == nil || c.Capacity == 0 {
+		return
 	}
 	_,ok:=c.Cache[key]
 	if ok==true{
@@ -175,6 +187,10 @@ func put[T comparable](key T, value T, c *LRUCache[T]){
 }
 
 func get[T comparable](key T, c *LRUCache[T])(T,error){
+	if c==nil{
+		var zero T
+		return zero, fmt.Errorf("cache is fucking nil, try using a LLM to code this fucking feature nexttime")
+	}
 	_,ok:=c.Cache[key]
 	var NoHit T
 	if ok==false{
