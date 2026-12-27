@@ -22,7 +22,174 @@ type URLRequest struct {
 }
 type URLResponse struct {
     ShortURL string `json:"short_url"`
+} 
+
+
+
+type Node [T any] struct{
+	Value T
+	Next *Node[T]
+	Prev *Node[T]
 }
+
+type Dll [T any] struct{	
+	Head *Node[T]
+	Tail *Node[T]
+	Size uint64
+}
+
+func Prepend[T any](val T, list *Dll[T])bool{
+	if list==nil{
+		return false
+	}
+	if list.Head==nil || list.Size==0{
+		newNode:=&Node[T]{Value:val}
+		list.Head=newNode
+		list.Tail=newNode
+		list.Size++
+		return true
+	}else{
+		newNode:=&Node[T]{Value:val}
+		list.Head.Prev=newNode
+		newNode.Next=list.Head
+		list.Head=newNode
+		list.Size++
+		return true
+	}
+}
+
+func Append[T any](val T, list *Dll[T]) bool{
+	newNode:=&Node[T]{Value: val}
+	if list.Head==nil{
+		list.Head=newNode
+		list.Tail=newNode
+	}else{
+		list.Tail.Next=newNode
+		newNode.Prev=list.Tail
+		list.Tail=newNode
+	}
+	list.Size++
+	return true
+}
+
+func Evict[T comparable](val T, list *Dll[T]){
+	if list==nil ||  list.Size==0 || list.Head==nil{
+		return 
+	}
+	t:=list.Head
+	if t.Value==val{
+		if list.Head==list.Tail{
+			list.Head=nil
+			list.Tail=nil
+			list.Size--
+			return 
+		}else{
+			list.Head=list.Head.Next
+			list.Head.Prev=nil
+			list.Size--
+			return
+		}
+	}
+	for t!=nil && t.Value!=val{
+		t=t.Next
+	}
+	if t!=nil{
+		if t.Next==nil{
+			list.Tail=t.Prev
+			list.Tail.Next=nil
+		}else{
+			Pre:=t.Prev
+			Pre.Next=t.Next
+			t.Next.Prev=Pre
+		}
+		list.Size--
+	}
+}
+
+func Evict_by_pos[T comparable](node *Node[T],list *Dll[T])bool{
+	if list == nil || node == nil || list.Size == 0 {
+        return false
+    }
+	if node.Prev==nil{
+		list.Head=node.Next
+	}else{
+		node.Prev.Next=node.Next
+	}
+	if node.Next==nil{
+		list.Tail=node.Prev
+	}else{
+		node.Next.Prev=node.Prev
+	}
+	node.Prev=nil 
+	node.Next=nil
+	list.Size--
+	return true
+}
+
+func Evict_last[T any](list *Dll[T])bool{
+    if list == nil || list.Size == 0 || list.Tail == nil {
+        return false
+    }
+	if list.Head == list.Tail {
+        list.Head = nil
+        list.Tail = nil
+    }else{
+		oldTail:=list.Tail
+		list.Tail=oldTail.Prev
+		list.Tail.Next=nil
+		oldTail.Prev=nil
+	}
+	list.Size--
+	return true
+}
+type LRUCache [T comparable] struct{
+	Capacity uint64 
+	Cache map[T]T
+	Position map[T]*Node[T]
+	List Dll[T]
+}	
+
+func put[T comparable](key T, value T, c *LRUCache[T]){
+	if c==nil{
+		return 
+	}
+	_,ok:=c.Cache[key]
+	if ok==true{
+		c.Cache[key]=value
+		Evict_by_pos(c.Position[key], &c.List)
+		Prepend(key, &c.List)
+		c.Position[key]=c.List.Head
+		}else{
+			if uint64(len(c.Cache))>=uint64(c.Capacity){
+			// just fucking kill me already i fucking hate this why did i decide to code this manually no wonder my life is trash 	
+			lru:=c.List.Tail
+			// note : lru.Value is the fucking key i want to delete
+			delete(c.Cache,lru.Value)
+			delete(c.Position,lru.Value)
+			Evict_last(&c.List)
+		}
+		Prepend(key, &c.List)
+		c.Cache[key]=value
+		c.Position[key]=c.List.Head
+	}
+}
+
+func get[T comparable](key T, c *LRUCache[T])(T,error){
+	_,ok:=c.Cache[key]
+	var NoHit T
+	if ok==false{
+		return NoHit , fmt.Errorf("the fucking entry doesn't exist in the fucknig map")
+	}else{
+		Evict_by_pos(c.Position[key], &c.List)
+		Prepend(key, &c.List)
+		c.Position[key]=c.List.Head
+		return c.Cache[key],nil
+	}
+}
+
+
+
+
 
 
 func health_check(w http.ResponseWriter, r *http.Request){
@@ -178,3 +345,4 @@ func main(){
 	fmt.Print("Server starting... at port = ($1)", port)
 	log.Fatal(http.ListenAndServe(":"+port, nil))
 }
+
